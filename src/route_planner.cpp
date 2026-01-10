@@ -1,6 +1,5 @@
 #include "route_planner.h"
 #include <algorithm>
-#include <cstdio> //TODO delete
 
 RoutePlanner::RoutePlanner(RouteModel &model, float start_x, float start_y, float end_x, float end_y): m_Model(model) {
     // Convert inputs to percentage:
@@ -34,7 +33,6 @@ float RoutePlanner::CalculateHValue(RouteModel::Node const *node) {
 
 void RoutePlanner::AddNeighbors(RouteModel::Node *current_node) {
   current_node->FindNeighbors();
-  printf("current node: x: %f y: %f\n", current_node->x, current_node->y);
   for(RouteModel::Node *neighbor_node : current_node->neighbors) {
     if (!neighbor_node->visited) {
       neighbor_node->parent = current_node;
@@ -42,11 +40,6 @@ void RoutePlanner::AddNeighbors(RouteModel::Node *current_node) {
       neighbor_node->g_value = current_node->g_value + neighbor_node->distance(*current_node);
       neighbor_node->visited = true;
       open_list.push_back(neighbor_node);
-      //TODO delete
-      printf("\t\tcandidate: x: %f y: %f g: %f h: %f f: %f\n",
-          neighbor_node->x, neighbor_node->y,
-          neighbor_node->g_value, neighbor_node->h_value,
-          neighbor_node->g_value+neighbor_node->h_value);
     }
   }
 }
@@ -60,20 +53,22 @@ void RoutePlanner::AddNeighbors(RouteModel::Node *current_node) {
 // - Return the pointer.
 
 RouteModel::Node *RoutePlanner::NextNode() {
-
+  // std::sort node
+  // comparator function to std::sort returns true if
+  // first argument (node a.f_value) is ordered before the second
+  // (node b.f_valiue). Sice we are using pop_back the sorting
+  // orser (and therefore logic) must be reversed
   RouteModel::Node *lowest = nullptr;
   if (!open_list.empty()) {
-    std::sort(open_list.begin(),
+    std::sort(
+        open_list.begin(),
         open_list.end(),
-        [](RouteModel::Node* a, RouteModel::Node* b){return (a->g_value + a->h_value) < (b->g_value + b->h_value);}
+        [](RouteModel::Node* a, RouteModel::Node* b){return (a->g_value + a->h_value) > (b->g_value + b->h_value);}
     );
    
-    lowest = open_list.front();
-    open_list.clear();
+    lowest = open_list.back();
+    open_list.pop_back();
 
-  //TODO delete print statement
-    if (lowest == nullptr)
-      printf("\n\n\n********** lowest is NULL***********\n\n\n");
   }
   return lowest;
 }
@@ -119,37 +114,32 @@ std::vector<RouteModel::Node> RoutePlanner::ConstructFinalPath(RouteModel::Node 
 // - Store the final path in the m_Model.path attribute before the method exits. This path will then be displayed on the map tile.
 
 void RoutePlanner::AStarSearch() {
-    //RouteModel::Node *current_node = nullptr;
-    // TODO: Implement your solution here.
-
-    //start wiht the start node
     RouteModel::Node *current_node = start_node; 
-    RouteModel::Node *next_node = nullptr;
+    RouteModel::Node *next_node = nullptr; 
+    std::vector<RouteModel::Node *> closed_nodes_vector;
+    start_node->visited = true;
 
-    //TODO delete print statements
-    printf("start_node:\tx: %f y: %f\n", start_node->x, start_node->y);
-    printf("end_node:\tx: %f y: %f\n", end_node->x, end_node->y);
-   
     while (current_node != end_node){
-      //find start node neighbors
-      //mark them as visited
+      closed_nodes_vector.push_back(current_node);
       AddNeighbors(current_node);
-      //calculate the next neighor
-      next_node = NextNode();
-      
-      if(next_node == nullptr){
-        //TODO delete print statement
-        printf("\n\n**** current node %f/%f next node: is nullptr****\n\n", current_node->x, current_node->y);
-        break;
-      }
-      
-      //TODO delete
-      printf("\n\nnext_node:\tx: %f y: %f\tg: %f h: %f f: %f\n",
-          next_node->x, next_node->y,
-          next_node->g_value, next_node->h_value,
-          next_node->g_value + next_node->h_value);
+  
+      bool node_is_closed = true;
+      while (node_is_closed && open_list.size() > 0) {
+        next_node = NextNode();
+       
+        for(RouteModel::Node* closed_node : closed_nodes_vector){
+          if (next_node == closed_node){
+            node_is_closed = true;
+            break;
+          }
+          node_is_closed = false;
+        }
 
-      current_node = next_node;
+        if (node_is_closed)
+          continue;
+      }
+
+        current_node = next_node;
     }
 
     m_Model.path = ConstructFinalPath(current_node);
